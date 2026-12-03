@@ -64,7 +64,6 @@ static int32_t peak_to_peak(const int32_t *buf, int n)
  	*/
 float mic_get_db(void)
 {
-    int32_t p2p;
 
     if (safe_half < 0) return -120.0f;
 
