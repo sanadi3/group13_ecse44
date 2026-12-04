@@ -130,6 +130,7 @@ int main(void)
   HAL_UART_Transmit(&huart1, (uint8_t*)msg, strlen(msg), 100);
   if (q == 0)
   {
+//	logger_clear();
     sprintf(msg, "saved records: %lu\r\n", (unsigned long)logger_count());
     HAL_UART_Transmit(&huart1, (uint8_t*)msg, strlen(msg), 100);
   }
@@ -166,14 +167,47 @@ int main(void)
 	  sprintf(msg, "T=%d.%02d -> %d.%02d C  H=%d.%02d %%  P=%d.%02d -> %d.%02d hPa  S=%d dBFS\r\n",
 	          t/100, t%100, tf/100, tf%100, h/100, h%100, p/100, p%100, pf/100, pf%100, db);
 	  HAL_UART_Transmit(&huart1, (uint8_t*)msg, strlen(msg), 100);
-	  if ((q == 0) && ((HAL_GetTick() - last_log) >= 60000))
+	  if ((q == 0) && ((HAL_GetTick() - last_log) >= 10000))
 	  {
 	    logger_append((int16_t)(temperature * 10.0f), (int16_t)(pressure * 10.0f),
-	                  (int16_t)(temperature_state.x * 10.0f), (int16_t)(pressure_state.x * 10.0f));
+	                  (int16_t)(temperature_state.x * 10.0f), (int16_t)(pressure_state.x * 10.0f),
+					  (int16_t)(h / 10), (int16_t)db);
 	    sprintf(msg, "logged one record\r\n");
 	    HAL_UART_Transmit(&huart1, (uint8_t*)msg, strlen(msg), 100);
 	    last_log = HAL_GetTick();
 	  }
+
+
+	  uint8_t c;
+	  __HAL_UART_CLEAR_OREFLAG(&huart1);
+	  if (HAL_UART_Receive(&huart1, &c, 1, 0) == HAL_OK)
+	  {
+	    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_14, GPIO_PIN_SET);   /* LED on */
+
+	    if (c == 'n')
+	    {
+	      sprintf(msg, "NOW T=%d.%02d H=%d.%02d P=%d.%02d S=%d\r\n",
+	              tf/100, tf%100, h/100, h%100, pf/100, pf%100, db);
+	      HAL_UART_Transmit(&huart1, (uint8_t*)msg, strlen(msg), 100);
+	    }
+
+	    if (c == 'h')
+	    {
+	      uint32_t count = logger_count();
+	      for (uint32_t i = 0; i < count; i++)
+	      {
+	        int16_t rt, rp, rtf, rpf, rh, rs;
+	        logger_get(i, &rt, &rp, &rtf, &rpf, &rh, &rs);
+	        sprintf(msg, "#%lu T=%d.%d H=%d.%d P=%d.%d S=%d\r\n",
+	                (unsigned long)i, rtf/10, rtf%10, rh/10, rh%10, rpf/10, rpf%10, rs);
+	        HAL_UART_Transmit(&huart1, (uint8_t*)msg, strlen(msg), 100);
+	      }
+	    }
+
+	    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_14, GPIO_PIN_RESET); /* LED off */
+	  }
+
+
 	  HAL_Delay(1000);
   }
   /* USER CODE END 3 */

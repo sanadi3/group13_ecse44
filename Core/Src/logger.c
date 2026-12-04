@@ -9,7 +9,8 @@ typedef struct
   int16_t pressure_x10;
   int16_t filtered_temperature_x10;
   int16_t filtered_pressure_x10;
-  uint16_t unused;
+  int16_t humidity_x10;
+  int16_t sound_db;
 } WeatherRecord;
 
 static int qspi_wait_ready(void)
@@ -38,6 +39,7 @@ static int record_read(int sector, int index, WeatherRecord *record)
   return BSP_QSPI_Read((uint8_t *)record, address, 16);
 }
 
+
 uint32_t logger_count(void)
 {
   WeatherRecord record;
@@ -59,7 +61,8 @@ uint32_t logger_count(void)
 }
 
 void logger_append(int16_t temperature_x10, int16_t pressure_x10,
-                   int16_t filtered_temperature_x10, int16_t filtered_pressure_x10)
+                   int16_t filtered_temperature_x10, int16_t filtered_pressure_x10,
+				   int16_t humidity_x10, int16_t sound_db)
 {
   WeatherRecord record;
   int index = logger_count();
@@ -82,6 +85,31 @@ void logger_append(int16_t temperature_x10, int16_t pressure_x10,
   record.pressure_x10 = pressure_x10;
   record.filtered_temperature_x10 = filtered_temperature_x10;
   record.filtered_pressure_x10 = filtered_pressure_x10;
-  record.unused = 0;
+  record.humidity_x10 = humidity_x10;
+  record.sound_db = sound_db;
   record_write(0, index, &record);
 }
+
+int logger_get(int index, int16_t *t, int16_t *p, int16_t *tf, int16_t *pf,
+               int16_t *hum, int16_t *db)
+{
+  WeatherRecord record;
+  if (record_read(0, index, &record) != QSPI_OK)
+  {
+    return -1;
+  }
+  *t = record.temperature_x10;
+  *p = record.pressure_x10;
+  *tf = record.filtered_temperature_x10;
+  *pf = record.filtered_pressure_x10;
+  *hum = record.humidity_x10;
+  *db = record.sound_db;
+  return 0;
+}
+
+void logger_clear(void)
+{
+  BSP_QSPI_Erase_Sector(0);
+  qspi_wait_ready();
+}
+
